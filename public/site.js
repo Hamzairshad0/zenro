@@ -7,8 +7,8 @@
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
   document.querySelectorAll('.rv').forEach(e => io.observe(e));
 
-  // Header turns solid after the showroom
-  const stage = $('#stage');
+  // Header turns solid after the opening screen
+  const stage = $('.hero');
   if (stage) {
     const f = () => document.body.classList.toggle('past', stage.getBoundingClientRect().bottom < 72);
     addEventListener('scroll', f, { passive: true }); f();
@@ -78,10 +78,47 @@
       $('#ecost').textContent = rs(power);
       $('#pbar').style.width = petrol / top * 100 + '%';
       $('#ebar').style.width = power / top * 100 + '%';
-      $('#save').textContent = rs(Math.abs(d)) + (d >= 0 ? ' less a month on electric' : ' more a month on electric');
+      $('#save').textContent = rs(Math.abs(d)) + (d >= 0 ? ' less a month on electric, ' + rs(d * 12) + ' a year' : ' more a month on electric');
     };
     calc.addEventListener('submit', e => e.preventDefault());
     calc.addEventListener('input', run);
     run();
+  }
+
+  // Range calculator
+  const reach = $('#reach');
+  if (reach) {
+    const run = () => {
+      const e = reach.elements, kwh = (+e.volts.value || 0) * (+e.amps.value || 0) / 1000;
+      let use = +e.kind.value; for (const x of reach.querySelectorAll('[name=x]:checked')) use *= +x.value;
+      const km = kwh * .9 / use * 100;
+      $('#far').textContent = 'About ' + (km > 20 ? Math.round(km / 5) * 5 : Math.round(km)) + ' km';
+      $('#farnote').textContent = 'from a ' + kwh.toFixed(2) + ' kWh battery.';
+    };
+    reach.addEventListener('submit', e => e.preventDefault()); reach.addEventListener('input', run); run();
+  }
+
+  // Bike finder
+  const find = $('#finder');
+  if (find) {
+    const ids = ['sport', 'motorcycle', 'scooter', 'kick'], qs = [...find.querySelectorAll('fieldset')], end = $('.found', find);
+    let score = [0, 0, 0, 0];
+    const show = i => { qs.forEach((q, k) => { q.hidden = k !== i; }); end.hidden = i < qs.length; };
+    qs.forEach((q, i) => q.addEventListener('click', e => {
+      const s = e.target.dataset?.s; if (!s) return;
+      s.split(',').forEach((v, k) => { score[k] += +v; });
+      show(i + 1);
+      if (i + 1 < qs.length) $('button', qs[i + 1]).focus({ preventScroll: true });
+      else { const win = ids[score.indexOf(Math.max(...score))]; for (const d of end.querySelectorAll('[data-f]')) d.hidden = d.dataset.f !== win; $(`[data-f=${win}] a`, end).focus({ preventScroll: true }); }
+    }));
+    $('[data-again]', find).addEventListener('click', () => { score = [0, 0, 0, 0]; show(0); });
+  }
+
+  // Opening pictures: change every 7 seconds until somebody picks one
+  if (stage) {
+    const slides = [...stage.querySelectorAll('.slide')], picks = [...stage.querySelectorAll('.picks button')]; let now = 0, timer = 0;
+    const go = i => { now = i; slides.forEach((s, k) => { s.classList.toggle('on', k === i); s.inert = k !== i; }); picks.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); };
+    picks.forEach((b, i) => b.addEventListener('click', () => { clearInterval(timer); stage.classList.remove('auto'); go(i); }));
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { stage.classList.add('auto'); timer = setInterval(() => { if (!document.hidden && scrollY < innerHeight && !stage.matches(':focus-within')) go((now + 1) % slides.length); }, 7000); }
   }
 }
